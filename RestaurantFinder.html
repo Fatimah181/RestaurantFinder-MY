@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RestaurantFinder MY - Find Restaurants in Malaysia</title>
+    
+    <!-- Vuetify CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/vuetify@2.6.14/dist/vuetify.min.css" rel="stylesheet">
+    <!-- Material Design Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/@mdi/font@6.5.95/css/materialdesignicons.min.css" rel="stylesheet">
+    
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 60px 20px 40px;
+        }
+        .restaurant-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            height: 100%;
+        }
+        .restaurant-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.15) !important;
+        }
+        .restaurant-image {
+            height: 200px;
+            object-fit: cover;
+        }
+        .rating-chip {
+            font-weight: bold;
+        }
+        .location-icon {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <v-app>
+            <!-- App Bar -->
+            <v-app-bar app color="deep-purple darken-1" dark elevation="2">
+                <v-icon large class="mr-3">mdi-silverware-fork-knife</v-icon>
+                <v-toolbar-title class="text-h5 font-weight-bold">
+                    RestaurantFinder MY
+                </v-toolbar-title>
+                <v-spacer></v-spacer>
+                <v-chip color="white" text-color="deep-purple" class="mr-2">
+                    <v-icon left small>mdi-map-marker</v-icon>
+                    Malaysia
+                </v-chip>
+            </v-app-bar>
+
+            <v-main>
+                <!-- Hero Section -->
+                <div class="hero-section text-center">
+                    <h1 class="text-h3 font-weight-bold mb-4">
+                        Find Your Perfect Meal
+                    </h1>
+                    <p class="text-h6 mb-6">
+                        Discover the best restaurants in Malaysia
+                    </p>
+
+                    <!-- Search Section -->
+                    <v-container>
+                        <v-row justify="center">
+                            <v-col cols="12" md="8" lg="6">
+                                <v-card elevation="8" rounded="lg">
+                                    <v-card-text class="pa-4">
+                                        <v-row align="center">
+                                            <v-col cols="12" sm="6">
+                                                <v-text-field
+                                                    v-model="searchQuery"
+                                                    label="What are you craving?"
+                                                    placeholder="e.g., chicken, nasi lemak, pizza"
+                                                    prepend-inner-icon="mdi-magnify"
+                                                    outlined
+                                                    dense
+                                                    hide-details
+                                                    @keyup.enter="searchRestaurants"
+                                                ></v-text-field>
+                                            </v-col>
+                                            <v-col cols="12" sm="4">
+                                                <v-select
+                                                    v-model="selectedCity"
+                                                    :items="cities"
+                                                    label="City"
+                                                    prepend-inner-icon="mdi-city"
+                                                    outlined
+                                                    dense
+                                                    hide-details
+                                                ></v-select>
+                                            </v-col>
+                                            <v-col cols="12" sm="2">
+                                                <v-btn
+                                                    color="deep-purple"
+                                                    x-large
+                                                    block
+                                                    @click="searchRestaurants"
+                                                    :loading="loading"
+                                                >
+                                                    <v-icon>mdi-magnify</v-icon>
+                                                </v-btn>
+                                            </v-col>
+                                        </v-row>
+                                    </v-card-text>
+                                </v-card>
+                            </v-col>
+                        </v-row>
+                    </v-container>
+                </div>
+
+                <!-- Results Section -->
+                <v-container class="mt-8 mb-12">
+                    <!-- Loading State -->
+                    <v-row v-if="loading" justify="center">
+                        <v-col cols="12" class="text-center">
+                            <v-progress-circular
+                                indeterminate
+                                color="deep-purple"
+                                size="64"
+                            ></v-progress-circular>
+                            <p class="mt-4 text-h6">Searching for restaurants...</p>
+                        </v-col>
+                    </v-row>
+
+                    <!-- Empty State -->
+                    <v-row v-else-if="!searched" justify="center">
+                        <v-col cols="12" md="6" class="text-center">
+                            <v-icon size="120" color="grey lighten-1">mdi-food-fork-drink</v-icon>
+                            <p class="text-h5 mt-4 grey--text">
+                                Search for restaurants to get started!
+                            </p>
+                            <p class="grey--text">
+                                Try searching for "chicken", "sushi", "nasi lemak", or any cuisine you like
+                            </p>
+                        </v-col>
+                    </v-row>
+
+                    <!-- No Results -->
+                    <v-row v-else-if="restaurants.length === 0" justify="center">
+                        <v-col cols="12" md="6" class="text-center">
+                            <v-icon size="120" color="orange">mdi-emoticon-sad-outline</v-icon>
+                            <p class="text-h5 mt-4">
+                                No restaurants found
+                            </p>
+                            <p class="grey--text">
+                                Try adjusting your search or selecting a different city
+                            </p>
+                        </v-col>
+                    </v-row>
+
+                    <!-- Results Header -->
+                    <v-row v-else>
+                        <v-col cols="12">
+                            <h2 class="text-h4 font-weight-bold mb-2">
+                                {{ restaurants.length }} Restaurants Found
+                            </h2>
+                            <p class="text-subtitle-1 grey--text">
+                                Showing results for "{{ searchQuery }}" in {{ selectedCity }}
+                            </p>
+                        </v-col>
+                    </v-row>
+
+                    <!-- Restaurant Cards -->
+                    <v-row v-if="restaurants.length > 0">
+                        <v-col
+                            v-for="(restaurant, index) in restaurants"
+                            :key="index"
+                            cols="12"
+                            sm="6"
+                            md="4"
+                            lg="3"
+                        >
+                            <v-card class="restaurant-card" elevation="4">
+                                <v-img
+                                    :src="restaurant.image"
+                                    class="restaurant-image"
+                                    gradient="to bottom, rgba(0,0,0,.1), rgba(0,0,0,.3)"
+                                >
+                                    <v-chip
+                                        v-if="restaurant.is_closed !== undefined"
+                                        :color="restaurant.is_closed ? 'red' : 'green'"
+                                        text-color="white"
+                                        small
+                                        class="ma-2"
+                                    >
+                                        {{ restaurant.is_closed ? 'Closed' : 'Open' }}
+                                    </v-chip>
+                                </v-img>
+
+                                <v-card-title class="text-h6 font-weight-bold">
+                                    {{ restaurant.name }}
+                                </v-card-title>
+
+                                <v-card-subtitle>
+                                    <v-chip
+                                        v-if="restaurant.rating"
+                                        small
+                                        color="orange"
+                                        text-color="white"
+                                        class="rating-chip mr-2"
+                                    >
+                                        <v-icon left small>mdi-star</v-icon>
+                                        {{ restaurant.rating }}
+                                    </v-chip>
+                                    <span v-if="restaurant.review_count" class="grey--text">
+                                        ({{ restaurant.review_count }} reviews)
+                                    </span>
+                                </v-card-subtitle>
+
+                                <v-card-text>
+                                    <div v-if="restaurant.categories" class="mb-2">
+                                        <v-chip
+                                            v-for="(category, i) in restaurant.categories.slice(0, 2)"
+                                            :key="i"
+                                            x-small
+                                            class="mr-1 mb-1"
+                                            color="deep-purple lighten-4"
+                                        >
+                                            {{ category }}
+                                        </v-chip>
+                                    </div>
+
+                                    <div class="d-flex align-start">
+                                        <v-icon small class="location-icon mr-2 mt-1">
+                                            mdi-map-marker
+                                        </v-icon>
+                                        <span class="text-body-2 grey--text text--darken-1">
+                                            {{ restaurant.location }}
+                                        </span>
+                                    </div>
+
+                                    <div v-if="restaurant.price" class="mt-2">
+                                        <strong>Price:</strong> {{ restaurant.price }}
+                                    </div>
+
+                                    <div v-if="restaurant.distance" class="mt-1 text-body-2 grey--text">
+                                        {{ restaurant.distance }}
+                                    </div>
+                                </v-card-text>
+
+                                <v-divider></v-divider>
+
+                                <v-card-actions>
+                                    <v-btn
+                                        v-if="restaurant.phone"
+                                        text
+                                        small
+                                        color="deep-purple"
+                                        :href="'tel:' + restaurant.phone"
+                                    >
+                                        <v-icon left small>mdi-phone</v-icon>
+                                        Call
+                                    </v-btn>
+                                    <v-spacer></v-spacer>
+                                    <v-btn
+                                        v-if="restaurant.url"
+                                        text
+                                        small
+                                        color="deep-purple"
+                                        :href="restaurant.url"
+                                        target="_blank"
+                                    >
+                                        View Details
+                                        <v-icon right small>mdi-open-in-new</v-icon>
+                                    </v-btn>
+                                </v-card-actions>
+                            </v-card>
+                        </v-col>
+                    </v-row>
+                </v-container>
+            </v-main>
+
+            <!-- Footer -->
+            <v-footer color="deep-purple darken-1" dark padless>
+                <v-col class="text-center" cols="12">
+                    <p class="mb-0">
+                        © 2025 RestaurantFinder MY - Made with ❤️ for Malaysia
+                    </p>
+                </v-col>
+            </v-footer>
+
+            <!-- Snackbar for errors -->
+            <v-snackbar
+                v-model="snackbar"
+                :timeout="5000"
+                color="error"
+                top
+            >
+                {{ errorMessage }}
+                <template v-slot:action="{ attrs }">
+                    <v-btn
+                        text
+                        v-bind="attrs"
+                        @click="snackbar = false"
+                    >
+                        Close
+                    </v-btn>
+                </template>
+            </v-snackbar>
+        </v-app>
+    </div>
+
+    <!-- Vue.js -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <!-- Vuetify -->
+    <script src="https://cdn.jsdelivr.net/npm/vuetify@2.6.14/dist/vuetify.js"></script>
+
+    <script>
+        new Vue({
+            el: '#app',
+            vuetify: new Vuetify({
+                theme: {
+                    themes: {
+                        light: {
+                            primary: '#667eea',
+                            secondary: '#764ba2',
+                        },
+                    },
+                },
+            }),
+            data: {
+                searchQuery: '',
+                selectedCity: 'Kuala Lumpur',
+                cities: [
+                    'Kuala Lumpur',
+                    'Petaling Jaya',
+                    'Shah Alam',
+                    'Klang',
+                    'Penang',
+                    'Johor Bahru',
+                    'Melaka',
+                    'Ipoh',
+                    'Kota Kinabalu',
+                    'Kuching'
+                ],
+                restaurants: [],
+                loading: false,
+                searched: false,
+                snackbar: false,
+                errorMessage: ''
+            },
+            methods: {
+                async searchRestaurants() {
+                    // Validation
+                    if (!this.searchQuery.trim()) {
+                        this.showError('Please enter what you\'re looking for');
+                        return;
+                    }
+
+                    this.loading = true;
+                    this.searched = true;
+
+                    // Simulate API call with mock data
+                    // In production, you would call the Yelp API here
+                    setTimeout(() => {
+                        this.restaurants = this.getMockRestaurants();
+                        this.loading = false;
+                    }, 1500);
+                },
+
+                getMockRestaurants() {
+                    // Mock restaurant data based on search query
+                    const query = this.searchQuery.toLowerCase();
+                    const allRestaurants = [
+                        {
+                            name: 'The Chicken Rice Shop',
+                            rating: 4.5,
+                            review_count: 328,
+                            categories: ['Malaysian', 'Chicken Rice'],
+                            location: 'Jalan Bukit Bintang, Kuala Lumpur',
+                            phone: '+603-2148-2929',
+                            price: 'RM 15-30',
+                            distance: '1.2 km away',
+                            image: 'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=400&h=300&fit=crop',
+                            url: '#',
+                            is_closed: false
+                        },
+                        {
+                            name: 'Kenny Rogers Roasters',
+                            rating: 4.3,
+                            review_count: 521,
+                            categories: ['American', 'Roast Chicken'],
+                            location: 'Mid Valley Megamall, Kuala Lumpur',
+                            phone: '+603-2287-3388',
+                            price: 'RM 20-40',
+                            distance: '2.5 km away',
+                            image: 'https://images.unsplash.com/photo-1598514982901-ae62764ae75e?w=400&h=300&fit=crop',
+                            url: '#',
+                            is_closed: false
+                        },
+                        {
+                            name: 'Nando\'s Malaysia',
+                            rating: 4.6,
+                            review_count: 892,
+                            categories: ['Portuguese', 'Peri-Peri Chicken'],
+                            location: 'Pavilion KL, Bukit Bintang',
+                            phone: '+603-2141-8833',
+                            price: 'RM 25-50',
+                            distance: '0.8 km away',
+                            image: 'https://images.unsplash.com/photo-1633964913295-ceb43826d270?w=400&h=300&fit=crop',
+                            url: '#',
+                            is_closed: false
+                        },
+                        {
+                            name: 'Ayam Penyet Ria',
+                            rating: 4.4,
+                            review_count: 234,
+                            categories: ['Indonesian', 'Fried Chicken'],
+                            location: 'Jalan Telawi, Bangsar',
+                            phone: '+603-2287-7711',
+                            price: 'RM 12-25',
+                            distance: '3.1 km away',
+                            image: 'https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=400&h=300&fit=crop',
+                            url: '#',
+                            is_closed: true
+                        },
+                        {
+                            name: 'Texas Chicken',
+                            rating: 4.2,
+                            review_count: 456,
+                            categories: ['American', 'Fast Food'],
+                            location: 'Suria KLCC, Kuala Lumpur',
+                            phone: '+603-2382-2828',
+                            price: 'RM 15-35',
+                            distance: '1.8 km away',
+                            image: 'https://images.unsplash.com/photo-1562967914-608f82629710?w=400&h=300&fit=crop',
+                            url: '#',
+                            is_closed: false
+                        },
+                        {
+                            name: 'Wong Kok Char Chan Teng',
+                            rating: 4.1,
+                            review_count: 167,
+                            categories: ['Hong Kong', 'Asian Fusion'],
+                            location: '1 Utama Shopping Centre, Petaling Jaya',
+                            phone: '+603-7710-0188',
+                            price: 'RM 18-40',
+                            distance: '5.2 km away',
+                            image: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400&h=300&fit=crop',
+                            url: '#',
+                            is_closed: false
+                        }
+                    ];
+
+                    // Filter based on search query
+                    if (query.includes('chicken') || query.includes('ayam')) {
+                        return allRestaurants;
+                    } else if (query.includes('nasi') || query.includes('rice')) {
+                        return allRestaurants.slice(0, 3);
+                    } else if (query.includes('pizza')) {
+                        return [
+                            {
+                                name: 'Domino\'s Pizza',
+                                rating: 4.0,
+                                review_count: 678,
+                                categories: ['Italian', 'Pizza'],
+                                location: 'Various locations',
+                                phone: '+603-7890-0000',
+                                price: 'RM 20-60',
+                                distance: '2.0 km away',
+                                image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400&h=300&fit=crop',
+                                url: '#',
+                                is_closed: false
+                            }
+                        ];
+                    } else {
+                        // Return random selection for other searches
+                        return allRestaurants.slice(0, 4);
+                    }
+                },
+
+                showError(message) {
+                    this.errorMessage = message;
+                    this.snackbar = true;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
